@@ -12,6 +12,8 @@
 namespace Symfony\Component\Form;
 
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Form\Dynamic\DynamicHandler;
+use Symfony\Component\Form\Dynamic\DynamicType;
 use Symfony\Component\Form\Exception\BadMethodCallException;
 use Symfony\Component\Form\Exception\InvalidArgumentException;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -37,6 +39,8 @@ class FormBuilder extends FormConfigBuilder implements \IteratorAggregate, FormB
      */
     private array $unresolvedChildren = [];
 
+    private ?DynamicHandler $dynamicHandler = null;
+
     public function __construct(?string $name, ?string $dataClass, EventDispatcherInterface $dispatcher, FormFactoryInterface $factory, array $options = [])
     {
         parent::__construct($name, $dataClass, $dispatcher, $options);
@@ -55,6 +59,14 @@ class FormBuilder extends FormConfigBuilder implements \IteratorAggregate, FormB
 
             // In case an unresolved child with the same name exists
             unset($this->unresolvedChildren[$child->getName()]);
+
+            return $this;
+        }
+
+        if (null !== $type && is_a($type, DynamicType::class, true)) {
+            // A dynamic type is not a child: its field is added to the form, or removed from it, on its dependencies' data
+            $this->dynamicHandler ??= new DynamicHandler($this);
+            $this->dynamicHandler->add($this->getFormFactory()->createNamedBuilder($child, $type, null, $options));
 
             return $this;
         }
